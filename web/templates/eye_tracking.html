@@ -211,7 +211,7 @@ body{font-family:'Nunito',sans-serif;background:var(--purple-deep);color:var(--w
     <div class="ready-info">
       <div class="ready-title">📁 Video Files</div>
       <p style="font-size:.85rem;color:var(--white-muted);margin-bottom:.75rem;">
-        Videos should be placed in: <code style="color:var(--cyan);">C:\Users\USER\Desktop\AURA\Videos\</code>
+        Videos should be placed in: <code style="color:var(--cyan);">videos/</code> (project root)
       </p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:1rem;">
         <div style="background:rgba(0,200,100,.07);border:1px solid rgba(0,200,100,.2);border-radius:10px;padding:.85rem;">
@@ -225,9 +225,11 @@ body{font-family:'Nunito',sans-serif;background:var(--purple-deep);color:var(--w
       </div>
       <div style="font-size:.78rem;color:rgba(245,166,35,.7);background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.2);border-radius:8px;padding:.65rem 1rem;">
         ⚠️ Since this runs in a browser, videos are served by Flask from the Videos folder.
-        Make sure Flask can access the path above.
+        Make sure the files exist in that folder.
       </div>
     </div>
+
+    <div id="et-error" style="display:none;margin-bottom:1rem;color:#ff8080;background:rgba(255,96,96,.08);border:1px solid rgba(255,96,96,.3);border-radius:8px;padding:.75rem 1rem;font-size:.85rem;"></div>
 
     <button class="btn-start" onclick="startCountdown()">▶ Start Eye Tracking Session</button>
 
@@ -379,7 +381,6 @@ body{font-family:'Nunito',sans-serif;background:var(--purple-deep);color:var(--w
 ═══════════════════════════════════════════════════ */
 
 const SESSION_DURATION = 26;
-const FPS_TARGET       = 25;
 const WINDOW_SIZE      = 50;
 const LEFT_IRIS        = [468,469,470,471,472];
 const RIGHT_IRIS       = [473,474,475,476,477];
@@ -388,7 +389,7 @@ const ET = {
   stream: null, faceMesh: null, recording: false,
   startTime: null, rows: [], frames: 0,
   fixations: 0, saccades: 0, lastGaze: null,
-  timerIv: null, fallbackIv: null
+  timerIv: null
 };
 
 // ── Show/hide states ──────────────────────────────
@@ -397,10 +398,24 @@ function showState(id) {
   document.getElementById('state-' + id).classList.add('active');
 }
 
+// ── Errors ────────────────────────────────────────
+function showError(msg) {
+  const el = document.getElementById('et-error');
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = 'block';
+  showState('ready');
+}
+
 // ── Countdown ─────────────────────────────────────
-function startCountdown() {
+async function startCountdown() {
+  document.getElementById('et-error').style.display = 'none';
+  // Real webcam + face tracking are required: never run on simulated data
+  if (!ET.faceMesh) await initWebcam();
+  if (!ET.faceMesh) {
+    showError('Webcam or face tracking is not available. Allow camera access and check your internet connection (MediaPipe is loaded from a CDN), then try again.');
+    return;
+  }
   showState('countdown');
-  initWebcam();
   let n = 3;
   document.getElementById('countdown-num').textContent = n;
   const iv = setInterval(() => {
@@ -426,6 +441,7 @@ async function initWebcam() {
     initMediaPipe();
   } catch(e) {
     console.warn('Webcam not available:', e.message);
+    ET.stream = null;
   }
 }
 
@@ -489,11 +505,6 @@ function startSession() {
   tryPlay(vSocial,    'overlay-social');
   tryPlay(vNonSocial, 'overlay-nonsocial');
 
-  // Fallback capture if no MediaPipe
-  if (!ET.faceMesh) {
-    ET.fallbackIv = setInterval(captureFrameFallback, 1000 / FPS_TARGET);
-  }
-
   // Main timer
   const startMs = performance.now();
   ET.timerIv = setInterval(() => {
@@ -506,7 +517,6 @@ function startSession() {
 
     if (elapsed >= SESSION_DURATION) {
       clearInterval(ET.timerIv);
-      if (ET.fallbackIv) clearInterval(ET.fallbackIv);
       ET.recording = false;
       vSocial.pause(); vNonSocial.pause();
       processAndSend();
@@ -557,33 +567,6 @@ function captureFrame(lm) {
   updateLiveStats(gazeX);
 }
 
-function captureFrameFallback() {
-  if (!ET.recording) return;
-  const t = (performance.now()-ET.startTime)/1000;
-  const gx = 0.3 + Math.sin(t*0.4)*0.3 + (Math.random()-.5)*0.1;
-  const gy = 0.5 + Math.cos(t*0.3)*0.2 + (Math.random()-.5)*0.08;
-  const vel = Math.random()*60;
-  const cat = vel>35 ? 'Saccade' : 'Fixation';
-  if (cat==='Saccade') ET.saccades++; else ET.fixations++;
-  ET.lastGaze = {x:gx, y:gy};
-  const rp = (3.5+Math.random()*1.2).toFixed(3);
-  ET.rows.push({
-    'Timestamp': t.toFixed(3), 'Category Right': cat,
-    'Pupil Diameter Right [mm]': rp,
-    'Point of Regard Right X [px]': (gx*1920).toFixed(1),
-    'Point of Regard Right Y [px]': (gy*1080).toFixed(1),
-    'Gaze Vector Right Z': (-0.1+Math.random()*0.05).toFixed(4),
-    'AOI Name Right': gx<0.5?'corps':'BallonVisible',
-    'Tracking Ratio [%]': '80.0',
-    'Pupil Diameter Left [mm]': (3.4+Math.random()*1.1).toFixed(3),
-    'Point of Regard Left X [px]': ((gx-.03)*1920).toFixed(1),
-    'Point of Regard Left Y [px]': (gy*1080).toFixed(1),
-    'Gaze Vector Left Z': (-0.1+Math.random()*0.05).toFixed(4),
-  });
-  ET.frames++;
-  updateLiveStats(gx);
-}
-
 function updateLiveStats(gazeX) {
   document.getElementById('ls-frames').textContent  = ET.frames;
   document.getElementById('ls-fix').textContent     = ET.fixations;
@@ -612,32 +595,27 @@ async function processAndSend() {
   }
   await delay(300);
 
-  const csvText = buildCSV();
-  let result = null;
-
-  try {
-    const fd = new FormData();
-    fd.append('csv', new Blob([csvText],{type:'text/csv'}), 'aura_eye_tracking.csv');
-    const resp = await fetch('/api/predict/eye-tracking', {method:'POST', body:fd});
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const data = await resp.json();
-    if (data.success) result = data.result;
-    else throw new Error(data.error);
-  } catch(e) {
-    console.warn('API offline, local estimate:', e.message);
-    const fixR = ET.fixations / Math.max(ET.frames,1);
-    const prob = Math.min(97, Math.max(5, (1-fixR)*80+10));
-    let risk = 'Low';
-    if (prob>=75) risk='Very High'; else if(prob>=55) risk='High'; else if(prob>=30) risk='Moderate';
-    result = { asd_prob:prob, risk_level:risk,
-               num_sequences: Math.max(1, Math.floor(ET.rows.length/WINDOW_SIZE)) };
+  if (ET.rows.length < WINDOW_SIZE) {
+    showError(`Not enough eye-tracking data was captured (${ET.rows.length} frames, need at least ${WINDOW_SIZE}). Make sure the face is visible to the camera and try again.`);
+    return;
   }
 
-  // Fusion call (silent)
-  fetch('/api/predict/fusion',{method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model3_prob:result.asd_prob})
-  }).catch(()=>{});
+  let result;
+  try {
+    const fd = new FormData();
+    fd.append('csv', new Blob([buildCSV()],{type:'text/csv'}), 'aura_eye_tracking.csv');
+    const resp = await fetch('/api/predict/eye-tracking', {method:'POST', body:fd});
+    const data = await resp.json();
+    if (!resp.ok || !data.success) throw new Error(data.error || ('HTTP ' + resp.status));
+    result = data.result;
+  } catch(e) {
+    console.error('Eye-tracking prediction failed:', e);
+    showError('The eye-tracking model could not analyse this session: ' + e.message);
+    return;
+  }
+
+  // Combine with the other results stored on the server for this session
+  fetch('/api/predict/fusion', {method:'POST'}).catch(()=>{});
 
   showResult(result);
 }
@@ -676,7 +654,7 @@ function showResult(r) {
 
 function restartSession() {
   ET.recording=false;
-  clearInterval(ET.timerIv); clearInterval(ET.fallbackIv);
+  clearInterval(ET.timerIv);
   ET.rows=[]; ET.frames=0; ET.fixations=0; ET.saccades=0; ET.lastGaze=null;
   ['ps-1','ps-2','ps-3','ps-4','ps-5'].forEach(id=>{
     const el=document.getElementById(id);
@@ -688,6 +666,7 @@ function restartSession() {
   document.getElementById('ring-fill').style.strokeDashoffset = 2*Math.PI*63;
   document.getElementById('overlay-social').style.display='';
   document.getElementById('overlay-nonsocial').style.display='';
+  document.getElementById('et-error').style.display='none';
   showState('ready');
 }
 </script>
