@@ -9,6 +9,16 @@ AURA is a multi-modal AI system for **early ASD risk screening**. It combines th
 | 3 | Eye tracking | BiLSTM + Transformer Encoder | Eye-tracking CSV sequences | 89.92% |
 | — | Fusion | Weighted average (0.4 / 0.2 / 0.4) | Models 1, 2, 3 | — |
 
+## 🏆 Achievements
+
+**First Place, Healthcare Category — FCAI Damietta University AI Hackathon (ICIAAI 2026)**
+
+The hackathon was organised by the Faculty of Computers and Artificial Intelligence, Damietta
+University, as part of the
+[1st International Conference on Innovations and Applications of Artificial Intelligence (ICIAAI 2026)](https://iciaai.du.edu.eg/),
+held in July 2026 in partnership with the IEEE Egypt Section, with student teams from universities
+across Egypt competing in several tracks.
+
 > ⚠️ **Medical disclaimer.** AURA is a research prototype and a decision-support tool. It is
 > **not** a diagnostic device and must not replace assessment by a qualified clinician.
 
