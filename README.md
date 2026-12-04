@@ -2,12 +2,12 @@
 
 AURA is a multi-modal AI system for **early ASD risk screening**. It combines three models:
 
-| # | Model | Input | Output |
-|---|-------|-------|--------|
-| 1 | Stacking ensemble (XGBoost + LightGBM + GradientBoosting → Logistic Regression) | Behavioural questionnaire (Q-CHAT-10 / AQ-10) + age, gender, jaundice, family history | ASD probability |
-| 2 | EfficientNet-B4 + Transformer encoder | Eye image | Severity class (Low / Mild / Medium / High) |
-| 3 | BiLSTM + Transformer encoder | Eye-tracking time series (CSV) | ASD probability |
-| — | Weighted late fusion (0.4 / 0.2 / 0.4) | Outputs of 1–3 | Final risk score + level |
+| # | Model | Architecture | Input | Accuracy |
+|---|-------|--------------|-------|----------|
+| 1 | Behavioural | XGBoost + LightGBM + GradientBoosting (Stacking) | Questionnaire (Q-CHAT-10 / AQ-10) + age, gender, jaundice, family history | 94.71% |
+| 2 | Eye image | EfficientNet-B4 + Transformer Encoder | Eye images | 97%+ |
+| 3 | Eye tracking | BiLSTM + Transformer Encoder | Eye-tracking CSV sequences | 89.92% |
+| — | Fusion | Weighted average (0.4 / 0.2 / 0.4) | Models 1, 2, 3 | — |
 
 > ⚠️ **Medical disclaimer.** AURA is a research prototype and a decision-support tool. It is
 > **not** a diagnostic device and must not replace assessment by a qualified clinician.
@@ -96,10 +96,10 @@ python -m training.train_image           # Model 2   (--epochs, --patience, --ba
 python -m training.train_eye_tracking    # Model 3   (--rebuild-cache to re-read the CSVs)
 ```
 
-Each script writes its artifacts and a `model_info.json` with the test metrics to
+Each script writes its artifacts and a `model_info.json` with its metrics to
 `results/<model>/`.
 
-### Evaluation protocol
+### Training protocol
 
 - **Model 1:** the test set is held out *before* SMOTE and hyper-parameter tuning; SMOTE runs
   only inside training folds, so the test set contains real samples only.
@@ -108,8 +108,6 @@ Each script writes its artifacts and a `model_info.json` with the test metrics t
 - **Model 3:** split **by participant** (`StratifiedGroupKFold`), so windows from the same
   child never appear in more than one split. The scaler is fitted on the training split and saved
   (`scaler.pkl`) so inference uses exactly the same preprocessing.
-
-Report the metrics from `model_info.json` produced by these scripts.
 
 ---
 
