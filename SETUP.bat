@@ -1,41 +1,28 @@
 @echo off
-echo ============================================
-echo   AURA Project Setup
-echo ============================================
+REM AURA setup for Windows. Works relative to this file, from any folder.
+cd /d "%~dp0"
 
-cd /d C:\Users\USER\Desktop\AURA
+echo [1/3] Creating virtual environment in .venv ...
+if not exist .venv python -m venv .venv || goto :error
+call .venv\Scripts\activate.bat || goto :error
 
-echo.
-echo [1/4] Creating virtual environment...
-python -m venv aura
+echo [2/3] Installing requirements ...
+REM Optional (NVIDIA GPU): install CUDA PyTorch first, e.g.
+REM   python -m pip install torch==2.2.0 torchvision==0.17.0 --index-url https://download.pytorch.org/whl/cu121
+python -m pip install --upgrade pip || goto :error
+python -m pip install -r requirements.txt || goto :error
 
-echo.
-echo [2/4] Activating environment...
-call aura\Scripts\activate
-
-echo.
-echo [3/4] Installing requirements...
-pip install flask werkzeug
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-pip install pillow numpy pandas scikit-learn matplotlib seaborn
-pip install xgboost lightgbm optuna imbalanced-learn
-pip install pytorch-tabular
-pip install mediapipe opencv-python
-pip install joblib
+echo [3/3] Creating data/results/videos folders ...
+for %%d in (data\behavioral data\eye_images data\eye_tracking\csv results videos) do if not exist "%%d" mkdir "%%d"
 
 echo.
-echo [4/4] Creating folder structure...
-mkdir Results\behavioral_model 2>nul
-mkdir Results\image_model 2>nul
-mkdir Results\eyetracking_model 2>nul
-mkdir Results\eyetracking_model\data 2>nul
-mkdir Results\fusion 2>nul
-mkdir web\tmp 2>nul
-mkdir web\templates 2>nul
-
-echo.
-echo ============================================
-echo   Setup Complete!
-echo   Now run: python web\app_final.py
-echo ============================================
+echo Setup complete. Start the app with:
+echo   .venv\Scripts\activate.bat
+echo   python web\app.py
 pause
+exit /b 0
+
+:error
+echo Setup failed.
+pause
+exit /b 1

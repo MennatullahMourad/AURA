@@ -505,7 +505,7 @@ body { font-family:'Nunito',sans-serif; background:var(--purple-deep); color:var
   <div class="score-card" id="score-card">
     <div id="score-icon" style="font-size:3rem;margin-bottom:1rem;">📊</div>
     <div class="score-num" id="score-num">0</div>
-    <div class="score-label">out of 10</div>
+    <div class="score-label" id="score-label">out of 10</div>
     <div class="score-risk" id="score-risk"></div>
     <p style="color:var(--white-muted);font-size:.85rem;margin-top:1rem;max-width:400px;margin-left:auto;margin-right:auto;line-height:1.6;" id="score-desc"></p>
     <a href="/eye-tracking" class="btn-continue">Continue to Eye Tracking →</a>
@@ -625,7 +625,9 @@ async function showResult() {
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify(payload)
     });
-    const result = await resp.json();
+    const data = await resp.json();
+    if (!resp.ok || !data.success) throw new Error(data.error || ('HTTP ' + resp.status));
+    const result = data.result;
 
     // عرض النتيجة من الـ ML model
     const prob = result.final_prob;
@@ -648,6 +650,7 @@ async function showResult() {
     };
 
     document.getElementById('score-num').textContent  = prob.toFixed(1) + '%';
+    document.getElementById('score-label').textContent = 'estimated likelihood (AI model)';
     document.getElementById('score-icon').textContent = iconMap[risk]  || '📊';
     document.getElementById('score-risk').textContent = risk + ' Risk';
     document.getElementById('score-desc').textContent = descMap[risk]  || '';
@@ -656,22 +659,13 @@ async function showResult() {
     document.getElementById('score-num').style.color  = color;
     document.getElementById('score-risk').style.color = color;
 
-    // لو فيه نتيجة من الموديلين
-    if (result.gb_prob !== undefined) {
-      const extra = document.getElementById('score-desc');
-      let extraText = descMap[risk] || '';
-      extraText += `\n\nGB Model: ${result.gb_prob}%`;
-      if (result.tabt_prob) extraText += ` | TabTransformer: ${result.tabt_prob}%`;
-      extra.style.whiteSpace = 'pre-line';
-      extra.textContent = extraText;
-    }
-
   } catch(e) {
-    // fallback لو الـ API مش شغال
+    // الموديل مش متاح: اعرض مجموع الإجابات بس، من غير تقدير خطورة
+    console.error('Questionnaire prediction failed:', e);
     document.getElementById('score-num').textContent  = score;
     document.getElementById('score-icon').textContent = '📊';
-    document.getElementById('score-risk').textContent = score >= 6 ? 'High Risk' : score >= 3 ? 'Moderate Risk' : 'Low Risk';
-    document.getElementById('score-desc').textContent = 'AI model unavailable — showing questionnaire score only.';
+    document.getElementById('score-risk').textContent = 'AI model unavailable';
+    document.getElementById('score-desc').textContent = 'Showing the raw questionnaire score only (' + e.message + ').';
   }
 }
 </script>
