@@ -1,14 +1,32 @@
+# Environments
+.venv/
+venv/
 aura/
+.env
+
+# Data, trained artifacts and media (not versioned)
+data/
+results/
 Results/
+videos/
 *.pth
 *.pkl
-*.db
+*.npy
+*.npz
 *.csv
 *.xls
 *.xlsx
+*.mp4
+
+# App runtime
+*.db
 web/tmp/
+
+# Python / tooling
 __pycache__/
+*.pyc
+.pytest_cache/
 lightning_logs/
-behavioral data/
-Eye-Tracking Dataset/
-Videos/
+.ipynb_checkpoints/
+.vscode/
+.idea/

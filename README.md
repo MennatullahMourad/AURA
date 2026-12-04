@@ -1,111 +1,149 @@
 # AURA — Autism Understanding & Risk Analyzer
 
-Early detection of Autism Spectrum Disorder (ASD) using multi-modal AI: behavioral questionnaire analysis, eye image classification, and eye tracking time-series analysis.
+AURA is a multi-modal AI system for **early ASD risk screening**. It combines three models:
+
+| # | Model | Input | Output |
+|---|-------|-------|--------|
+| 1 | Stacking ensemble (XGBoost + LightGBM + GradientBoosting → Logistic Regression) | Behavioural questionnaire (Q-CHAT-10 / AQ-10) + age, gender, jaundice, family history | ASD probability |
+| 2 | EfficientNet-B4 + Transformer encoder | Eye image | Severity class (Low / Mild / Medium / High) |
+| 3 | BiLSTM + Transformer encoder | Eye-tracking time series (CSV) | ASD probability |
+| — | Weighted late fusion (0.4 / 0.2 / 0.4) | Outputs of 1–3 | Final risk score + level |
+
+> ⚠️ **Medical disclaimer.** AURA is a research prototype and a decision-support tool. It is
+> **not** a diagnostic device and must not replace assessment by a qualified clinician.
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
-AURA_PROJECT/
-├── behavioral data/
-│   └── AURA_Data_B.csv
-├── Eye-Tracking Dataset/
-│   ├── Eye tracking (photos)/
-│   │   ├── Low/
-│   │   ├── Mild/
-│   │   ├── Medium/
-│   │   └── High/
-│   ├── Eye-tracking Output/
-│   └── Metadata_Participants.csv
-├── F_Notebooks/
-│   ├── AURA_Model1_train.py
-│   ├── model2_upgraded.py
-│   ├── model3_upgraded.py
-│   ├── model1_predict.py
-│   ├── model2_predict.py
-│   ├── model3_predict.py
-│   └── model4_fusion.py
-├── Results/
-│   ├── behavioral_model/
-│   │   ├── xgb_model.pkl
-│   │   └── preprocessor.pkl
-│   ├── image_model/
-│   │   └── image_model_weights.pth
-│   └── eyetracking_model/
-│       ├── eyetracking_model_weights.pth
-│       └── scaler_final.pkl
-├── Videos/
-│   ├── social.mp4
-│   └── nonsocial_trimmed.mp4
+AURA/
+├── aura_core/              # shared code used by training AND the web app
+│   ├── config.py           # all paths (relative to the project root) and constants
+│   ├── models.py           # model architectures (defined once)
+│   ├── preprocessing.py    # feature engineering, eye-tracking parsing, windowing
+│   ├── inference.py        # loading trained models + prediction functions
+│   └── fusion.py           # late fusion and risk levels
+├── training/
+│   ├── train_behavioral.py # Model 1
+│   ├── train_image.py      # Model 2
+│   └── train_eye_tracking.py # Model 3
 ├── web/
-│   ├── app_final.py
-│   ├── database.py
+│   ├── app.py              # Flask application
+│   ├── database.py         # SQLite storage
 │   └── templates/
+├── tests/                  # pytest suite
 ├── requirements.txt
-└── SETUP.bat
+├── requirements-dev.txt
+└── SETUP.bat               # one-click setup on Windows
 ```
 
----
-
-## Models
-
-| Model | Architecture | Input | Accuracy |
-|-------|-------------|-------|----------|
-| Model 1 | XGBoost + LightGBM + GradientBoosting (Stacking) | Behavioral questionnaire (Q-CHAT-10 / AQ-10) | 94.71% |
-| Model 2 | EfficientNet-B4 + Transformer Encoder | Eye images | 97%+ |
-| Model 3 | BiLSTM + Transformer Encoder | Eye tracking CSV sequences | 89.92% |
-| Fusion  | Weighted Average (0.4 / 0.2 / 0.4) | Models 1, 2, 3 | — |
+Not versioned (create them locally — see below): `data/`, `results/`, `videos/`.
 
 ---
 
 ## Setup
 
-```bash
-# Windows
-SETUP.bat
+Python 3.10 or 3.11.
 
-# Or manually
-python -m venv aura
-aura\Scripts\activate
-pip install -r requirements.txt
+**Windows:** double-click `SETUP.bat`, or:
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+```
+
+**Linux / macOS:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+For an NVIDIA GPU, install the CUDA build of PyTorch first
+(see [pytorch.org](https://pytorch.org/get-started/locally/)), then install the requirements.
+
+---
+
+## Data layout
+
+Datasets and trained weights are **not** included in the repository. Place them like this
+(or point `AURA_DATA_DIR`, `AURA_RESULTS_DIR` and `AURA_VIDEOS_DIR` elsewhere):
+
+```
+data/
+├── behavioral/AURA_Data_B.csv            # columns A1..A10, age, gender, jaundice, family_history, Final_Class
+├── eye_images/{Low,Mild,Medium,High}/    # eye images per severity class
+└── eye_tracking/
+    ├── csv/                              # eye-tracker exports (file names start with a digit)
+    └── Metadata_Participants.csv         # ParticipantID, Class (ASD / TD)
+videos/
+├── social.mp4
+└── nonsocial.mp4
 ```
 
 ---
 
 ## Training
 
+Run from the project root:
+
 ```bash
-# Model 1 — Behavioral Questionnaire
-python F_Notebooks\AURA_Model1_train.py
+python -m training.train_behavioral      # Model 1   (--trials N for Optuna)
+python -m training.train_image           # Model 2   (--epochs, --patience, --batch-size)
+python -m training.train_eye_tracking    # Model 3   (--rebuild-cache to re-read the CSVs)
+```
 
-# Model 2 — Eye Images
-python F_Notebooks\model2_upgraded.py
+Each script writes its artifacts and a `model_info.json` with the test metrics to
+`results/<model>/`.
 
-# Model 3 — Eye Tracking
-python F_Notebooks\model3_upgraded.py
+### Evaluation protocol
+
+- **Model 1:** the test set is held out *before* SMOTE and hyper-parameter tuning; SMOTE runs
+  only inside training folds, so the test set contains real samples only.
+- **Model 2:** stratified train / validation / test (70 / 15 / 15). The checkpoint and learning
+  rate schedule are chosen on validation; the test set is used once.
+- **Model 3:** split **by participant** (`StratifiedGroupKFold`), so windows from the same
+  child never appear in more than one split. The scaler is fitted on the training split and saved
+  (`scaler.pkl`) so inference uses exactly the same preprocessing.
+
+Report the metrics from `model_info.json` produced by these scripts.
+
+---
+
+## Run the web application
+
+```bash
+# Windows:  set AURA_SECRET_KEY=<a long random string>
+export AURA_SECRET_KEY="<a long random string>"
+python web/app.py
+```
+
+Open <http://127.0.0.1:5000>. Set `FLASK_DEBUG=1` for development only.
+If a model's files are missing, its endpoint returns a clear error (HTTP 503) instead of a
+made-up result.
+
+## Tests
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ---
 
-## Run Web Application
+## Known limitations
 
-```bash
-cd web
-python app_final.py
-```
-
-Open: http://127.0.0.1:5000
-
----
-
-## Tech Stack
-
-- **Backend:** Python, Flask, SQLite
-- **ML:** PyTorch, XGBoost, LightGBM, Scikit-learn, Optuna
-- **Vision:** EfficientNet-B4, Transformer Encoder
-- **Sequence:** BiLSTM, Transformer Encoder
-- **Eye Tracking:** MediaPipe Face Mesh
+- The web eye-tracking page estimates gaze from a **webcam** (MediaPipe Face Mesh), while Model 3
+  is trained on **dedicated eye-tracker** recordings. The two signals differ (e.g. pupil size and
+  gaze coordinates are approximations), so webcam-based predictions should be treated as
+  experimental.
+- Model 2 outputs a severity class; the fusion maps it to a score with a fixed heuristic
+  (Low 10, Mild 40, Medium 70, High 100), not a calibrated probability.
+- Fusion weights are fixed, not learned; when a test is skipped, the remaining weights are
+  renormalised.
 
 ---
 
@@ -121,11 +159,3 @@ Open: http://127.0.0.1:5000
 | Shimaa Mansour Elshahat | 4241580 |
 
 **Supervisor:** Dr. Reham AbdElbaset AbdElwahab
-
----
-
-## Notes
-
-- Dataset and trained model weights are not included in this repository.
-- Place your data files in the paths shown in the project structure above.
-- The `Results/` folder will be created automatically after training.
