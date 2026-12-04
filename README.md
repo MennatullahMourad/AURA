@@ -13,6 +13,8 @@ AURA is a multi-modal AI system for **early ASD risk screening**. It combines th
 
 **First Place, Healthcare Category — FCAI Damietta University AI Hackathon (ICIAAI 2026)**
 
+Team 533 — Delta University for Science and Technology.
+
 The hackathon was organised by the Faculty of Computers and Artificial Intelligence, Damietta
 University, as part of the
 [1st International Conference on Innovations and Applications of Artificial Intelligence (ICIAAI 2026)](https://iciaai.du.edu.eg/),
