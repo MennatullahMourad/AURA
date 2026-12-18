@@ -171,15 +171,13 @@ python -m pytest
 
 ## Team
 
-| Name |  
-
-| Mennatullah Mourad Awad Ali |  
+| Name |
+|------|
+| Mennatullah Mourad Awad Ali |
 | Shimaa Mansour Elshahat |
-| Menna Essam Rashash |  
-| Ola Asad Anwar | 
-| Mohamed Mohamed Mostafa Agena | 
-| Mohamed Abdelkhaleq Abdelfattah | 
-
-  
+| Menna Essam Rashash |
+| Ola Asad Anwar |
+| Mohamed Mohamed Mostafa Agena |
+| Mohamed Abdelkhaleq Abdelfattah |
 
 **Supervisor:** Dr. Reham AbdElbaset AbdElwahab
