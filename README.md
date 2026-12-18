@@ -171,8 +171,8 @@ python -m pytest
 
 ## Team
 
-| Name |  |
-|------|
+| Name |  
+
 | Mennatullah Mourad Awad Ali |  
 | Shimaa Mansour Elshahat |
 | Menna Essam Rashash |  
