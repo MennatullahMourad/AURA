@@ -26,6 +26,18 @@ across Egypt competing in several tracks.
 
 ---
 
+## Screenshots
+
+![Welcome and sign-in](docs/screenshots/welcome.jpg)
+
+| Age-appropriate questionnaire | Eye-tracking analysis |
+|:---:|:---:|
+| ![Questionnaire](docs/screenshots/questionnaire.jpg) | ![Eye-tracking analysis](docs/screenshots/eye_tracking.jpg) |
+| **Parent dashboard** | **Assessment results** |
+| ![Parent dashboard](docs/screenshots/dashboard.jpg) | ![Assessment results](docs/screenshots/results.jpg) |
+
+---
+
 ## Project structure
 
 ```
